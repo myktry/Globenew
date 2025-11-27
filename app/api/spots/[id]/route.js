@@ -3,7 +3,7 @@ import { getTouristSpotById, updateTouristSpot as updateSpotInDb, deleteTouristS
 export async function PUT(request, { params }) {
   try {
     const { id } = params;
-    const { country, name, description, image } = await request.json();
+    const { country, name, description } = await request.json();
     
     if (!name || !country) {
       return Response.json(
@@ -22,7 +22,7 @@ export async function PUT(request, { params }) {
       );
     }
     
-    updateSpotInDb(spotId, country, name, description || '', image || '');
+    updateSpotInDb(spotId, country, name, description || '');
     const updatedSpot = getTouristSpotById(spotId);
     
     return Response.json(updatedSpot);

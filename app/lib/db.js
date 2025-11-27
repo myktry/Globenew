@@ -50,7 +50,6 @@ function initializeDatabase() {
       country TEXT NOT NULL,
       name TEXT NOT NULL,
       description TEXT NOT NULL,
-      image TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
@@ -203,14 +202,14 @@ export function getTouristSpotById(id) {
   return db.prepare('SELECT * FROM tourist_spots WHERE id = ?').get(id);
 }
 
-export function createTouristSpot(country, name, description, image) {
-  return db.prepare('INSERT INTO tourist_spots (country, name, description, image) VALUES (?, ?, ?, ?)')
-    .run(country, name, description, image);
+export function createTouristSpot(country, name, description) {
+  return db.prepare('INSERT INTO tourist_spots (country, name, description) VALUES (?, ?, ?)')
+    .run(country, name, description);
 }
 
-export function updateTouristSpot(id, country, name, description, image) {
-  return db.prepare('UPDATE tourist_spots SET country = ?, name = ?, description = ?, image = ? WHERE id = ?')
-    .run(country, name, description, image, id);
+export function updateTouristSpot(id, country, name, description) {
+  return db.prepare('UPDATE tourist_spots SET country = ?, name = ?, description = ? WHERE id = ?')
+    .run(country, name, description, id);
 }
 
 export function deleteTouristSpot(id) {

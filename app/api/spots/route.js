@@ -22,7 +22,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { country, name, description, image } = await request.json();
+    const { country, name, description } = await request.json();
 
     if (!country || !name) {
       return Response.json(
@@ -31,13 +31,12 @@ export async function POST(request) {
       );
     }
 
-    const result = createTouristSpot(country, name, description || '', image || '');
+    const result = createTouristSpot(country, name, description || '');
     const newSpot = {
       id: result.lastInsertRowid,
       country,
       name,
       description: description || '',
-      image: image || '',
     };
 
     return Response.json(newSpot, { status: 201 });
