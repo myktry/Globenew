@@ -1,26 +1,245 @@
+/* ===========================
+   Arcade Font (Press Start 2P)
+   - If you prefer to keep Inter for body, ping me and I'll scope this.
+=========================== */
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+/* ===========================
+   Tailwind
+=========================== */
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ===========================
+   Keyframes (your originals)
+=========================== */
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@keyframes slide-in {
+  0% { 
+    transform: translateX(100%); 
+    opacity: 0; 
+  }
+  100% { 
+    transform: translateX(0); 
+    opacity: 1; 
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes slideInFromRight {
+  0% { 
+    transform: translateX(100%) scale(0.9); 
+    opacity: 0; 
+    filter: blur(10px);
+  }
+  50% {
+    opacity: 0.7;
+    filter: blur(5px);
+  }
+  100% { 
+    transform: translateX(0) scale(1); 
+    opacity: 1; 
+    filter: blur(0);
+  }
 }
+
+@keyframes popInScaleFade {
+  0% { transform: scale(0.5) translateY(-50px); opacity: 0; }
+  60% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.3s ease-out;
+}
+
+/* ===========================
+   Reset / Base
+=========================== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: rgba(255, 255, 255, 0.2) rgba(255, 255, 255, 0.05);
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  /* Use a readable system / Roboto base font for the app. The arcade font is imported above
+     but will only be applied to elements that opt-in (e.g. `.btn-arcade` or `.arcade-font`). */
+  font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* Space/galaxy gradient background */
+  background: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 50%, #16213e 100%);
+  color: white;
+  overflow-x: hidden;
+  letter-spacing: 0.3px; /* tiny spacing suits pixel font */
+}
+
+/* Hide number input spin buttons for a cleaner UI */
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type=number] {
+  -moz-appearance: textfield; /* Firefox */
+}
+
+/* Utility color guards */
+.text-white { color: white !important; }
+.text-slate-200 { color: #e2e8f0 !important; }
+.text-slate-300 { color: #cbd5e1 !important; }
+
+/* ===========================
+   Custom Scrollbar
+=========================== */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  transition: background 0.3s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.admin-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.admin-scroll::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); }
+.admin-scroll::-webkit-scrollbar-thumb { background: rgba(56,189,248,0.3); border-radius: 6px; }
+.admin-scroll::-webkit-scrollbar-thumb:hover { background: rgba(56,189,248,0.5); }
+
+/* ===========================
+   Arcade / Neon Styles
+=========================== */
+
+/* Neon arcade button (use on Back button and other CTAs) */
+.btn-arcade {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1.5px solid #7c3aed; /* violet */
+  background: radial-gradient(120% 120% at 0% 0%,
+              rgba(124,58,237,.25),
+              rgba(124,58,237,.08) 55%,
+              rgba(255,255,255,.06));
+  color: #fff;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow:
+    0 0 4px rgba(124,58,237,.8),
+    0 0 12px rgba(124,58,237,.5),
+    inset 0 0 6px rgba(124,58,237,.35);
+  transition: transform .12s ease, box-shadow .12s ease, background .12s ease, filter .12s ease;
+  will-change: transform;
+}
+
+.btn-arcade:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow:
+    0 0 10px rgba(167,139,250,.95),
+    0 0 28px rgba(124,58,237,.7),
+    inset 0 0 12px rgba(124,58,237,.55);
+  background: radial-gradient(120% 120% at 0% 0%,
+              rgba(124,58,237,.35),
+              rgba(124,58,237,.12) 55%,
+              rgba(255,255,255,.08));
+  filter: drop-shadow(0 0 6px rgba(167,139,250,.7));
+}
+
+.btn-arcade:active {
+  transform: translateY(0) scale(.99);
+}
+
+/* Optional: stick a tiny joystick emoji at the start */
+.btn-arcade::before {
+  content: '🕹️';
+  font-size: 10px;
+  filter: drop-shadow(0 0 3px rgba(255,255,255,.6));
+}
+
+/* Neon glow helpers for headings (optional; apply via className) */
+.neon-title {
+  text-shadow:
+    0 0 2px rgba(255,255,255,.35),
+    0 0 8px rgba(124,58,237,.6),
+    0 0 18px rgba(124,58,237,.4);
+}
+
+.neon-subtitle {
+  text-shadow:
+    0 0 2px rgba(255,255,255,.25),
+    0 0 6px rgba(124,58,237,.35);
+}
+
+/* Utility to opt-in to Press Start 2P arcade font where needed (landing page) */
+.arcade-font {
+  font-family: 'Press Start 2P', cursive;
+}
+
+/* Modern admin buttons — arcade themed but using readable UI font */
+.admin-btn {
+  --radius: 10px;
+  --ease: 180ms cubic-bezier(.2,.9,.2,1);
+  font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  user-select: none;
+  transition: transform var(--ease), box-shadow var(--ease), filter var(--ease), opacity var(--ease);
+  transform: translateY(0) scale(1);
+  border: 1px solid rgba(255,255,255,0.06);
+  background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.02) 100%);
+  color: #e6eef8;
+  box-shadow: 0 6px 18px rgba(2,6,23,0.45);
+}
+
+.admin-btn:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.12), 0 10px 30px rgba(2,6,23,0.45);
+}
+
+/* hover = pop and subtle neon glow */
+.admin-btn:hover:not(.disabled):not([disabled]) {
+  transform: translateY(-6px) scale(1.03);
+  box-shadow: 0 18px 40px rgba(2,6,23,0.6), 0 0 18px rgba(99,102,241,0.12);
+  filter: saturate(1.05) brightness(1.02);
+}
+
+.admin-btn:active:not(.disabled):not([disabled]) {
+  transform: translateY(-3px) scale(0.995);
+  box-shadow: 0 10px 22px rgba(2,6,23,0.5);
+}
+
+.admin-btn.disabled, .admin-btn[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 0 4px 8px rgba(2,6,23,0.2);
+}
+
+/* Variants with brighter neon gradients */
+.btn-primary { background: linear-gradient(180deg,#06b6d4 0%,#0891b2 100%); color:#042f33; border-color: rgba(2,100,120,0.6); }
+.btn-save    { background: linear-gradient(180deg,#60a5fa 0%,#3b82f6 100%); color:#05204a; border-color: rgba(29,78,216,0.85); }
+.btn-danger  { background: linear-gradient(180deg,#fb7185 0%,#f43f5e 100%); color:#30060a; border-color: rgba(127,29,29,0.9); }
+.btn-neutral { background: linear-gradient(180deg,#475569 0%,#334155 100%); color:#e6eef8; border-color: rgba(20,28,38,0.6); }
+
+.btn-sm { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+.btn-md { padding: 8px 12px; font-size: 14px; border-radius: 10px; }

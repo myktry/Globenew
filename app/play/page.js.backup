@@ -1,0 +1,501 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import InteractiveGlobe from '../components/InteractiveGlobe';
+import Button, { IconButton } from '../components/UIButton';
+
+export default function PlayGame() {
+  const [countries, setCountries] = useState({ features: [] });
+  const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState({ rounds: 3, attempts: 2 });
+  const [questionBank, setQuestionBank] = useState([]);
+  const [backendReached, setBackendReached] = useState(true);
+
+  const totalRounds = Math.min(settings.rounds, Array.isArray(questionBank) ? questionBank.length : 0);
+
+  const [q, setQ] = useState(null);
+  const [round, setRound] = useState(1);
+  const [attempts, setAttempts] = useState(0);
+  const [score, setScore] = useState(0);
+  const [state, setState] = useState('loading');
+  const [showCorrect, setShowCorrect] = useState(false);
+  const lastQuestionIndexRef = useRef(-1);
+
+  function normalizeCountryName(name) {
+    if (!name) return '';
+    const base = name
+      .toString()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const aliases = {
+      'united states of america': 'united states',
+      usa: 'united states',
+      us: 'united states',
+      'u s a': 'united states',
+      'u s': 'united states',
+      'united kingdom of great britain and northern ireland': 'united kingdom',
+      uk: 'united kingdom',
+      'u k': 'united kingdom',
+      england: 'united kingdom',
+      'ivory coast': 'cote d ivoire',
+      "cote d'ivoire": 'cote d ivoire',
+      'cote d ivoire': 'cote d ivoire',
+      swaziland: 'eswatini',
+      'east timor': 'timor leste',
+      burma: 'myanmar',
+      'vatican city': 'holy see',
+      russia: 'russian federation',
+    };
+    return aliases[base] || base;
+  }
+
+  useEffect(() => {
+    if (state === 'correct') {
+      setShowCorrect(true);
+      const timer = setTimeout(() => {
+        setShowCorrect(false);
+        nextQuestion();
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [state]);
+
+  useEffect(() => {
+    if (state === 'locked') {
+      const t = setTimeout(() => {
+        setState('summary');
+      }, 1600);
+      return () => clearTimeout(t);
+    }
+  }, [state]);
+
+  useEffect(() => {
+    if (state === 'wrong') {
+      const t = setTimeout(() => {
+        setState('asking');
+      }, 1200);
+      return () => clearTimeout(t);
+    }
+  }, [state]);
+
+  async function fetchAll() {
+    try {
+      const s = await fetch('/api/settings').then((r) => (r.ok ? r.json() : null));
+      if (s && typeof s.rounds === 'number' && typeof s.attempts === 'number') {
+        setSettings({ rounds: s.rounds, attempts: s.attempts });
+      }
+
+      const respQs = await fetch('/api/questions');
+      if (respQs.ok) {
+        setBackendReached(true);
+        const qs = await respQs.json();
+        const normalized = Array.isArray(qs)
+          ? qs
+              .map((q) => ({ prompt: q.text ?? '', answer: q.answer ?? '' }))
+              .filter((q) => q.prompt && q.answer)
+          : [];
+        setQuestionBank(normalized);
+      }
+
+      const geoJsonResponse = await fetch(
+        'https://raw.githubusercontent.com/holtzy/D3-graph-gallery/master/DATA/world.geojson'
+      );
+      const geoJsonData = await geoJsonResponse.json();
+
+      let countriesData = [];
+      try {
+        const resp = await fetch(
+          'https://restcountries.com/v3.1/all?fields=name,population,languages,capital,region'
+        );
+        if (resp.ok) countriesData = await resp.json();
+      } catch (_) {}
+
+      const map = new Map();
+      countriesData.forEach((c) => {
+        if (c?.name?.common) map.set(c.name.common.toLowerCase(), c);
+      });
+
+      const features = geoJsonData.features.map((f) => {
+        const name = f.properties?.NAME || f.properties?.name || f.properties?.ADMIN || 'Unknown Country';
+        const found = map.get(name.toLowerCase()) || null;
+        return {
+          ...f,
+          properties: {
+            ...f.properties,
+            name,
+            countryData:
+              found ||
+              {
+                name: { common: name, official: name },
+                capital: [],
+                population: 0,
+                region: '—',
+                languages: {},
+              },
+          },
+        };
+      });
+
+      setCountries({ features });
+    } catch (err) {
+      console.error('Game: failed to load globe data', err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchAll();
+  }, []);
+
+  useEffect(() => {
+    if (!loading && questionBank.length > 0 && !q) {
+      startGame();
+    }
+  }, [loading, questionBank]);
+
+  function randomQuestion() {
+    if (!Array.isArray(questionBank) || questionBank.length === 0) return null;
+    if (questionBank.length === 1) {
+      lastQuestionIndexRef.current = 0;
+      return questionBank[0];
+    }
+    let idx = Math.floor(Math.random() * questionBank.length);
+    if (idx === lastQuestionIndexRef.current) {
+      idx = (idx + 1) % questionBank.length;
+    }
+    lastQuestionIndexRef.current = idx;
+    return questionBank[idx];
+  }
+
+  function startGame() {
+    const firstQ = randomQuestion();
+    if (!firstQ) {
+      setState('no-questions');
+      return;
+    }
+    setQ(firstQ);
+    setRound(1);
+    setScore(0);
+    setAttempts(0);
+    setState('asking');
+  }
+
+  function nextQuestion() {
+    if (round >= totalRounds) {
+      setState('summary');
+      return;
+    }
+    const nextQ = randomQuestion();
+    if (!nextQ) {
+      setState('summary');
+      return;
+    }
+    setQ(nextQ);
+    setRound(round + 1);
+    setAttempts(0);
+    setState('asking');
+  }
+
+  function handleAnswerSubmit(userAnswer) {
+    const normalized = normalizeCountryName(userAnswer);
+    const correctNorm = normalizeCountryName(q.answer);
+    const isCorrect = normalized === correctNorm;
+
+    if (isCorrect) {
+      setScore(score + 1);
+      setState('correct');
+    } else if (attempts + 1 >= settings.attempts) {
+      setState('locked');
+    } else {
+      setAttempts(attempts + 1);
+      setState('wrong');
+    }
+  }
+
+  function resetGame() {
+    setQ(null);
+    startGame();
+  }
+
+  function goHome() {
+    window.location.href = '/';
+  }
+
+  const renderState = () => {
+    if (state === 'loading' || state === 'no-questions') {
+      return (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0, 0, 0, 0.8)',
+            zIndex: 1000,
+          }}
+        >
+          <div style={{ textAlign: 'center', color: '#fff' }}>
+            <h1 style={{ fontSize: 32, marginBottom: 16 }}>
+              {state === 'loading' ? 'Loading Game...' : 'No Questions'}
+            </h1>
+            <p style={{ opacity: 0.8 }}>
+              {state === 'loading' ? 'Preparing the game' : 'Contact admin to add questions'}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    if (state === 'asking' && q) {
+      return (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 40,
+            left: 40,
+            background: 'linear-gradient(135deg, rgba(31, 41, 56, 0.98), rgba(15, 23, 36, 0.98))',
+            border: '2px solid rgba(52, 211, 153, 0.5)',
+            borderRadius: 16,
+            padding: 24,
+            maxWidth: 400,
+            color: '#fff',
+            zIndex: 1000,
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+          }}
+        >
+          <div style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>
+              Round {round} / {totalRounds}
+            </div>
+            <h3 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{q.prompt}</h3>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            {Array.from({ length: settings.attempts }).map((_, i) => (
+              <div
+                key={i}
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: '50%',
+                  background: i < attempts ? '#ef4444' : '#34d399',
+                }}
+              />
+            ))}
+          </div>
+
+          <input
+            type="text"
+            placeholder="Your answer"
+            id="answer-input"
+            defaultValue=""
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                handleAnswerSubmit(e.currentTarget.value);
+                e.currentTarget.value = '';
+              }
+            }}
+            style={{
+              width: '100%',
+              padding: '10px',
+              marginBottom: 12,
+              borderRadius: 8,
+              border: '1px solid rgba(52, 211, 153, 0.3)',
+              background: 'rgba(255, 255, 255, 0.05)',
+              color: '#fff',
+              fontSize: 14,
+            }}
+          />
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button
+              onClick={() => {
+                const input = document.getElementById('answer-input');
+                if (input && input.value.trim()) {
+                  handleAnswerSubmit(input.value);
+                  input.value = '';
+                }
+              }}
+              variant="primary"
+              size="sm"
+            >
+              Submit
+            </Button>
+            <Button
+              onClick={() => setState('summary')}
+              variant="secondary"
+              size="sm"
+            >
+              Skip
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    if (state === 'correct') {
+      return (
+        <div
+          style={{
+            position: 'fixed',
+            top: 40,
+            right: 40,
+            padding: '12px 24px',
+            background: '#34d399',
+            color: '#000',
+            borderRadius: 8,
+            fontWeight: 600,
+            fontSize: 16,
+            zIndex: 1000,
+            animation: 'slideIn 0.3s ease-out',
+          }}
+        >
+          ✓ Correct!
+        </div>
+      );
+    }
+
+    if (state === 'wrong') {
+      return (
+        <div
+          style={{
+            position: 'fixed',
+            top: 40,
+            right: 40,
+            padding: '12px 24px',
+            background: '#ef4444',
+            color: '#fff',
+            borderRadius: 8,
+            fontWeight: 600,
+            fontSize: 16,
+            zIndex: 1000,
+            animation: 'slideIn 0.3s ease-out',
+          }}
+        >
+          ✗ Incorrect
+        </div>
+      );
+    }
+
+    if (state === 'locked') {
+      return (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0, 0, 0, 0.9)',
+            zIndex: 1000,
+          }}
+        >
+          <div style={{ textAlign: 'center', color: '#fff' }}>
+            <h1 style={{ fontSize: 32, marginBottom: 16, color: '#ef4444' }}>Out of Attempts!</h1>
+            <p style={{ opacity: 0.8, marginBottom: 24 }}>
+              The correct answer was: <strong>{q.answer}</strong>
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    if (state === 'summary') {
+      const percentage = totalRounds > 0 ? Math.round((score / totalRounds) * 100) : 0;
+      return (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0, 0, 0, 0.9)',
+            zIndex: 1000,
+          }}
+        >
+          <div
+            style={{
+              textAlign: 'center',
+              color: '#fff',
+              background: 'linear-gradient(135deg, rgba(31, 41, 56, 0.98), rgba(15, 23, 36, 0.98))',
+              padding: 40,
+              borderRadius: 16,
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              maxWidth: 500,
+            }}
+          >
+            <h1 style={{ fontSize: 40, marginBottom: 16, color: '#34d399' }}>Game Over!</h1>
+            <div style={{ fontSize: 48, fontWeight: 700, marginBottom: 24, color: '#fbbf24' }}>
+              {score} / {totalRounds}
+            </div>
+            <p style={{ fontSize: 18, marginBottom: 32, opacity: 0.8 }}>
+              You scored <strong>{percentage}%</strong>
+            </p>
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+              <Button onClick={resetGame} variant="primary">
+                Play Again
+              </Button>
+              <Button onClick={goHome} variant="secondary">
+                Home
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+  };
+
+  return (
+    <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
+      {/* Back Button */}
+      <div className="absolute z-[9999] top-0 left-0 flex items-center">
+        <Link href="/" aria-label="Back to Home" className="inline-flex items-center gap-2" style={{ marginLeft: '12px', marginTop: '8px' }}>
+          <IconButton ariaLabel="Back to home" size={40} style={{ backdropFilter: 'blur(6px)' }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+              <path d="M15 18l-6-6 6-6" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </IconButton>
+        </Link>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center w-full h-full">
+          <div className="text-white text-xl">Loading globe...</div>
+        </div>
+      ) : (
+        <InteractiveGlobe
+          countries={countries}
+          onCountryClick={() => {}}
+          selectedCountry={null}
+          disableHover={true}
+          hoverHighlightOnly={true}
+          isHoveringCountry={false}
+          onCountryHover={() => {}}
+        />
+      )}
+
+      {renderState()}
+
+      <style>{`
+        @keyframes slideIn {
+          from {
+            transform: translateX(400px);
+            opacity: 0;
+          }
+          to {
+            transform: translateX(0);
+            opacity: 1;
+          }
+        }
+      `}</style>
+    </div>
+  );
+}
