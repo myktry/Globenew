@@ -8,7 +8,8 @@ const nextConfig: NextConfig = {
       'three/tsl': 'three/build/three.webgpu.js',
     },
   },
-  transpilePackages: ["three", "react-globe.gl", "globe.gl", "three-globe", "three-render-objects"],
+  // Remove transpilePackages to let Next.js handle these as external modules
+  // transpilePackages: ["three", "react-globe.gl", "globe.gl", "three-globe", "three-render-objects"],
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,

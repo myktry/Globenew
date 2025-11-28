@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
-const InteractiveGlobe = dynamic(() => import('../components/InteractiveGlobe'), { ssr: false });
+import InteractiveGlobe from "../components/InteractiveGlobe";
 import CountryInfo from "../components/CountryInfo";
 import Button, { IconButton } from "../components/UIButton";
 
